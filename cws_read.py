@@ -129,6 +129,7 @@ print(f"Načteno {len(body_les_seznam)} bodů ze vstupního souboru.")
 
 # 2. Stažení všech bodů z Overpass API najednou (pro celé Česko)
 overpass_urls = [
+    "https://osm.fit.vut.cz/overpass/api/interpreter",
     "https://overpass-api.de/api/interpreter",
     "https://overpass.openstreetmap.fr/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter"
