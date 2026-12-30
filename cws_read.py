@@ -199,7 +199,8 @@ body_overpass_raw = []
 unikatni_operatori = set()
 
 for x in data:
-    if len(x) >= 2 and x[0].strip() != '' and not "lat" in str(x) and not "<" in str(x):
+    # Datový řádek poznáme podle souřadnic (hlavička a chybové HTML je nemají)
+    if len(x) >= 2 and all(re.fullmatch(r'-?\d+([.,]\d+)?', c.strip()) for c in x[:2]):
         lat = x[0].replace(",", ".")
         lon = x[1].replace(",", ".")
         ref = x[2].strip() if len(x) > 2 else ""
@@ -401,26 +402,39 @@ if ((puvodniseznambodu - 1) < novyseznambodu and vstup == 'Lesy_CR_komplet.csv')
     gpxtrcktoway('OSMbodychybejiciref.gpx')
 
 # Uložení žebříčku uživatelů pro Wiki
-with open('statistika_uzivatelu.csv', 'w', newline='', encoding='utf-8') as f:
-    writer = csv.writer(f)
-    # Nová užší hlavička bez Povodí a Školy
-    writer.writerow(['Uzivatel', 'Lesy ČR', 'VLS', 'Městské a obecní lesy', 'NP a CHKO', 'KČT', 'Bez operátora', 'Ostatní', 'Celkem'])
+# Některé záložní servery nevracejí metadata (::user). V tom případě CSV nepřepisujeme
+# a na wiki zůstane tabulka z předchozího běhu.
+bodu_se_jmenem = sum(
+    stats["Celkem"] for uzivatel, stats in uzivatele_stats.items()
+    if uzivatel != "Anonymní / Neznámý"
+)
+
+if bodu_se_jmenem > pocetboducelkem / 2:
+    with open('statistika_uzivatelu.csv', 'w', newline='', encoding='utf-8') as f:
+        writer = csv.writer(f)
+        # Nová užší hlavička bez Povodí a Školy
+        writer.writerow(['Uzivatel', 'Lesy ČR', 'VLS', 'Městské a obecní lesy', 'NP a CHKO', 'KČT', 'Bez operátora', 'Ostatní', 'Celkem'])
     
-    seazene_uzivatele = sorted(uzivatele_stats.items(), key=lambda item: item[1]["Celkem"], reverse=True)
+        seazene_uzivatele = sorted(uzivatele_stats.items(), key=lambda item: item[1]["Celkem"], reverse=True)
     
-    for uzivatel, stats in seazene_uzivatele:
-        lcr = stats.get("Lesy ČR", 0)
-        vls = stats.get("VLS", 0)
-        mestske = stats.get("Městské a obecní lesy", 0)
-        np_chko = stats.get("NP a CHKO", 0)
-        kct = stats.get("KČT", 0)
-        bez_op = stats.get("Bez operátora", 0)
+        for uzivatel, stats in seazene_uzivatele:
+            lcr = stats.get("Lesy ČR", 0)
+            vls = stats.get("VLS", 0)
+            mestske = stats.get("Městské a obecní lesy", 0)
+            np_chko = stats.get("NP a CHKO", 0)
+            kct = stats.get("KČT", 0)
+            bez_op = stats.get("Bez operátora", 0)
         
-        # Do ostatních sečteme všechno ostatní (včetně případných starých klíčů Povodí/Školy, kdyby v datech zůstaly)
-        ostatni = sum(val for key, val in stats.items() if key not in ["Lesy ČR", "VLS", "Městské a obecní lesy", "NP a CHKO", "KČT", "Bez operátora", "Celkem"])
-        celkem = stats.get("Celkem", 0)
+            # Do ostatních sečteme všechno ostatní (včetně případných starých klíčů Povodí/Školy, kdyby v datech zůstaly)
+            ostatni = sum(val for key, val in stats.items() if key not in ["Lesy ČR", "VLS", "Městské a obecní lesy", "NP a CHKO", "KČT", "Bez operátora", "Celkem"])
+            celkem = stats.get("Celkem", 0)
         
-        writer.writerow([uzivatel, lcr, vls, mestske, np_chko, kct, bez_op, ostatni, celkem])
+            writer.writerow([uzivatel, lcr, vls, mestske, np_chko, kct, bez_op, ostatni, celkem])
+else:
+    print(f"Chybí metadata o uživatelích (jméno má {bodu_se_jmenem} z {pocetboducelkem} bodů), žebříček ponechávám z předchozího běhu.")
+    # Smažeme případné staré CSV, aby wikipg stránku žebříčku vůbec nepřepisoval
+    if os.path.exists('statistika_uzivatelu.csv'):
+        os.remove('statistika_uzivatelu.csv')
 
 import wikipg
 importlib.reload(wikipg)
